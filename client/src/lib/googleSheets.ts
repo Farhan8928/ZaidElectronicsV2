@@ -7,7 +7,13 @@ const USE_LOCAL_STORAGE = false; // Online mode: use Google Apps Script via Expr
 const GOOGLE_APPS_SCRIPT_URL = import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL || 'https://script.google.com/macros/s/AKfycbxpJW_HjuWWbblj8ClRA34F8ENHuB8aw5BqoloDiQRbVb2Cl8SovQSqbNL5RIINACO84w/exec';
 
 // Use Express server as proxy to avoid CORS issues
-const EXPRESS_PROXY_URL = import.meta.env.VITE_EXPRESS_PROXY_URL || 'http://localhost:3001/api/sheets';
+// Prefer explicit VITE_EXPRESS_PROXY_URL; otherwise derive from VITE_BACKEND_URL; finally fallback to localhost
+const BACKEND_BASE = (import.meta as any).env?.VITE_BACKEND_URL as string | undefined;
+const EXPRESS_PROXY_URL = (
+  import.meta.env.VITE_EXPRESS_PROXY_URL ||
+  (BACKEND_BASE ? `${BACKEND_BASE.replace(/\/$/, '')}/api/sheets` : '') ||
+  'http://localhost:3001/api/sheets'
+);
 
 // Request cache for optimization
 const requestCache = new Map<string, { data: any; timestamp: number; ttl: number }>();
@@ -15,7 +21,7 @@ const CACHE_TTL = 2 * 60 * 1000; // 2 minutes cache
 
 // Debounce utility
 function debounce<T extends (...args: any[]) => any>(func: T, wait: number): T {
-  let timeout: NodeJS.Timeout;
+  let timeout: ReturnType<typeof setTimeout>;
   return ((...args: any[]) => {
     clearTimeout(timeout);
     timeout = setTimeout(() => func(...args), wait);
@@ -59,7 +65,7 @@ async function optimizedRequest(url: string, options?: RequestInit): Promise<Res
           ttl: CACHE_TTL
         });
       } catch (cacheError) {
-        console.warn('Failed to cache response:', cacheError);
+        
       }
     }
     
@@ -114,30 +120,29 @@ export class GoogleSheetsService {
   constructor() {
     this.useLocalStorage = USE_LOCAL_STORAGE;
     this.apiUrl = GOOGLE_APPS_SCRIPT_URL;
-    this.proxyUrl = EXPRESS_PROXY_URL;
+    // Recompute proxy URL from live env on construction to avoid stale defaults
+    const envProxy = import.meta.env.VITE_EXPRESS_PROXY_URL;
+    const envBackend = import.meta.env.VITE_BACKEND_URL;
+    this.proxyUrl = envProxy || (envBackend ? `${String(envBackend).replace(/\/$/, '')}/api/sheets` : EXPRESS_PROXY_URL);
     
     // Debug log to see what's happening
-    console.log('Google Apps Script URL:', this.apiUrl);
-    console.log('Express Proxy URL:', this.proxyUrl);
-    console.log('Using localStorage:', this.useLocalStorage);
+    
     
     if (this.useLocalStorage) {
-      console.warn("Using localStorage for data storage. API calls will be simulated locally.");
+      
     } else {
-      console.log('Using Google Apps Script API via Express proxy');
     }
   }
   
 
   async addJob(job: GoogleSheetsJob): Promise<void> {
     if (this.useLocalStorage) {
-      console.log('Using localStorage fallback');
+      
       return this.addJobToLocalStorage(job);
     }
 
     try {
-      console.log('Sending request to Google Apps Script via Express proxy:', this.proxyUrl);
-      console.log('Job data:', job);
+      
 
       // Use Express proxy to avoid CORS issues
       const response = await requestWithRetry(this.proxyUrl, {
@@ -152,23 +157,22 @@ export class GoogleSheetsService {
         })
       });
 
-      console.log('Response status:', response.status);
-      console.log('Response ok:', response.ok);
+      
 
       if (!response.ok) {
         throw new Error(`Failed to add job: ${response.statusText}`);
       }
 
       const result = await response.json();
-      console.log('Response result:', result);
+      
       
       if (!result.success) {
         throw new Error(result.error || 'Failed to add job');
       }
       
-      console.log('Job successfully added via Google Apps Script!');
+      
     } catch (error) {
-      console.error('Error adding job via Google Apps Script:', error);
+      
       throw new Error(`Failed to add job: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
@@ -225,25 +229,24 @@ export class GoogleSheetsService {
     const localJobs = await this.getAllJobsFromLocalStorage();
     
     if (this.useLocalStorage) {
-      console.log('Using localStorage for jobs');
+      
       return (localJobs as GoogleSheetsJob[]).map(j => ({ ...j, date: normalizeDate((j as any).date) }));
     }
 
     try {
       const url = `${this.proxyUrl}?action=getAllJobs&appsScriptUrl=${encodeURIComponent(this.apiUrl)}`;
-      console.log('Fetching jobs from Google Apps Script via Express proxy:', url);
+      
       
       const response = await optimizedRequest(url);
       
-      console.log('Response status:', response.status);
-      console.log('Response ok:', response.ok);
+      
       
       if (!response.ok) {
         throw new Error(`Failed to fetch jobs: ${response.statusText}`);
       }
 
       const result = await response.json();
-      console.log('Response result:', result);
+      
       
       if (!result.success) {
         throw new Error(result.error || 'Failed to fetch jobs');
@@ -253,10 +256,10 @@ export class GoogleSheetsService {
       // Normalize date strings from Sheets to consistent YYYY-MM-DD for UI correctness
       return data.map((j) => ({ ...j, date: normalizeDate((j as any).date) }));
     } catch (error) {
-      console.error('Error fetching jobs from Google Apps Script:', error);
+      
       
       // Fall back to localStorage if API fails
-      console.warn('Falling back to localStorage for jobs due to API error');
+      
       return (localJobs as GoogleSheetsJob[]).map(j => ({ ...j, date: normalizeDate((j as any).date) }));
     }
   }
@@ -267,8 +270,7 @@ export class GoogleSheetsService {
     }
 
     try {
-      console.log('Updating job via Express proxy -> Google Apps Script:', this.proxyUrl);
-      console.log('Job ID:', id, 'Job data:', job);
+      
 
       const response = await requestWithRetry(this.proxyUrl, {
         method: 'POST',
@@ -290,9 +292,9 @@ export class GoogleSheetsService {
         throw new Error(result.error || 'Failed to update job');
       }
       
-      console.log('Job successfully updated via Google Apps Script!');
+      
     } catch (error) {
-      console.error('Error updating job via Google Apps Script:', error);
+      
       throw new Error('Failed to update job via Google Apps Script. Please check your connection.');
     }
   }
@@ -303,8 +305,7 @@ export class GoogleSheetsService {
     }
 
     try {
-      console.log('Deleting job via Express proxy -> Google Apps Script:', this.proxyUrl);
-      console.log('Job ID:', id);
+      
 
       const response = await requestWithRetry(this.proxyUrl, {
         method: 'POST',
@@ -325,9 +326,9 @@ export class GoogleSheetsService {
         throw new Error(result.error || 'Failed to delete job');
       }
       
-      console.log('Job successfully deleted via Google Apps Script!');
+      
     } catch (error) {
-      console.error('Error deleting job via Google Apps Script:', error);
+      
       throw new Error('Failed to delete job via Google Apps Script. Please check your connection.');
     }
   }
@@ -367,7 +368,7 @@ export class GoogleSheetsService {
       const csvData = await response.text();
       return csvData;
     } catch (error) {
-      console.error('Error exporting CSV via Google Apps Script:', error);
+      
       throw new Error('Failed to export CSV via Google Apps Script. Please check your connection.');
     }
   }
@@ -464,7 +465,7 @@ export class GoogleSheetsService {
   // Method to clear request cache
   clearCache(): void {
     requestCache.clear();
-    console.log('Request cache cleared');
+    
   }
 }
 

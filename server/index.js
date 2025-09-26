@@ -8,7 +8,6 @@ import { whatsappRouter } from './routes/whatsapp.js';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 3001;
 
 // Middleware
 app.use(cors({
@@ -44,8 +43,6 @@ app.use('*', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`Health check: http://localhost:${PORT}/api/health`);
-});
+// Export handler for serverless/edge environments (Vercel)
+export default (req, res) => app(req, res);
 

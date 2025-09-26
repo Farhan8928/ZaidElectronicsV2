@@ -67,7 +67,6 @@ export function JobForm({ onSubmit, onCancel, loading, initialData }: JobFormPro
       await onSubmit(data);
       form.reset();
     } catch (error) {
-      console.error("Error submitting job:", error);
     } finally {
       setIsSubmitting(false);
     }

@@ -6,11 +6,11 @@ export function usePerformanceMonitor(componentName: string) {
 
   useEffect(() => {
     mountTime.current = performance.now();
-    console.log(`🚀 ${componentName} mounted in ${mountTime.current.toFixed(2)}ms`);
+    
     
     return () => {
       const unmountTime = performance.now();
-      console.log(`🔄 ${componentName} unmounted after ${(unmountTime - mountTime.current).toFixed(2)}ms`);
+      
     };
   }, [componentName]);
 
@@ -21,7 +21,7 @@ export function usePerformanceMonitor(componentName: string) {
   const endRender = () => {
     const renderTime = performance.now() - renderStartTime.current;
     if (renderTime > 16) { // More than one frame (16ms at 60fps)
-      console.warn(`⚠️ ${componentName} render took ${renderTime.toFixed(2)}ms (slow)`);
+      
     }
   };
 
@@ -33,7 +33,7 @@ export function useMemoryUsage() {
     if ('memory' in performance) {
       const checkMemory = () => {
         const memory = (performance as any).memory;
-        console.log('📊 Memory Usage:', {
+        
           used: `${(memory.usedJSHeapSize / 1024 / 1024).toFixed(2)} MB`,
           total: `${(memory.totalJSHeapSize / 1024 / 1024).toFixed(2)} MB`,
           limit: `${(memory.jsHeapSizeLimit / 1024 / 1024).toFixed(2)} MB`
